@@ -253,6 +253,7 @@ function addToList(name,cat){
   if(findItem(name))return false;
   opSet(uid(),{name:name,cat:cat,qty:1,done:false,t:Date.now()});
   notifyAdd(name);
+  askName();
   return true;
 }
 
@@ -572,6 +573,16 @@ function notifyAdd(name){
   clearTimeout(nTimer);nTimer=setTimeout(flushN,8000);
 }
 document.addEventListener('visibilitychange',function(){if(document.hidden)flushN();});
+var ASKKEY='shopping-nameasked';
+function askName(){
+  if(NS.name||$('modal').innerHTML)return;
+  try{if(localStorage.getItem(ASKKEY))return;}catch(e){}
+  setTimeout(function(){
+    if(NS.name||$('modal').innerHTML)return;
+    sheet('<h3>איך לקרוא לך?</h3><p class="hint" style="margin-top:0">השם יופיע בהתראות לשאר המשתמשים, כדי שיידעו מי הוסיף פריט. נשאל רק פעם אחת.</p><input id="askn" placeholder="למשל: יאיר" autocomplete="off" enterkeyhint="done"><div class="btns"><button class="sec" data-a="namelater">לא עכשיו</button><button class="pri" data-a="namesave">שמור</button></div>');
+    var i=$('askn');if(i)i.focus();
+  },400);
+}
 function saveNS(){try{localStorage.setItem(NKEY,JSON.stringify({name:NS.name,quiet:NS.quiet}));}catch(e){}}
 function saveTg(cfg){
   NS.cfg=cfg;
@@ -674,6 +685,10 @@ function act(a,el){
       var did=el.dataset.l;
       if(listIds().length<2){toast('חייבת להישאר לפחות רשימה אחת');break;}
       ask('למחוק את הרשימה ״'+S.lists[did].name+'״?'+(FB?' היא תימחק אצל כולם.':''),'מחק',function(){deleteList(did);ensureCur();render();});break;
+    case 'namesave':
+      var nv=clean($('askn').value);if(!nv){toast('הקלידו שם');break;}
+      NS.name=nv;saveNS();try{localStorage.setItem(ASKKEY,'1');}catch(e){}closeM();render();toast('נשמר, תודה '+nv);break;
+    case 'namelater':try{localStorage.setItem(ASKKEY,'1');}catch(e){}closeM();toast('אפשר להגדיר שם בכל עת בפעמון 🔔');break;
     case 'notif':sheet(notifSheet());break;
     case 'tgconnect':tgConnect();break;
     case 'nsave':
