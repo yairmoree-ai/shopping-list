@@ -121,6 +121,7 @@ nav button.on{color:var(--pri);font-weight:700}
 <nav>
   <button data-a="tab" data-t="list" id="t-list"><span>📝</span>הרשימה</button>
   <button data-a="tab" data-t="cat" id="t-cat"><span>🧺</span>המאגר</button>
+  <button data-a="tab" data-t="stats" id="t-stats"><span>📊</span>סטטיסטיקה</button>
 </nav>
 <div id="modal"></div>
 <div id="toast"></div>
@@ -153,7 +154,7 @@ var DEFAULT={
 'ניקיון':['נוזל כלים','אבקת כביסה','מרכך כביסה','אקונומיקה','מנקה רצפות','שקיות אשפה','ספוגים','נייר אפייה','נייר סופג'],
 'טואלטיקה':['נייר טואלט','שמפו','סבון','משחת שיניים','מברשת שיניים','דאודורנט','מגבונים','קרם גילוח']
 };
-var S={catalog:clone(DEFAULT),lists:{},cur:null,pend:null,tab:'list',edit:false,q:'',lq:'',addCat:'כללי',mode:'share',sync:'local',renaming:null};
+var S={catalog:clone(DEFAULT),lists:{},purch:[],sq:'',cur:null,pend:null,tab:'list',edit:false,q:'',lq:'',addCat:'כללי',mode:'share',sync:'local',renaming:null};
 var FB=null;
 var NKEY='shopping-notif',TGKEY='shopping-tgcfg',NS={name:'',quiet:false,cfg:null},pendN=null,nTimer=null;
 try{var _n=JSON.parse(localStorage.getItem(NKEY));if(_n){NS.name=_n.name||'';NS.quiet=!!_n.quiet;}}catch(e){}
@@ -169,7 +170,7 @@ function loadLocal(){
   S.lists={};
   try{
     var r=localStorage.getItem(KEY);
-    if(r){var o=JSON.parse(r);if(o.catalog)S.catalog=o.catalog;if(o.lists)S.lists=o.lists;}
+    if(r){var o=JSON.parse(r);if(o.catalog)S.catalog=o.catalog;if(o.lists)S.lists=o.lists;if(o.purch)S.purch=o.purch;}
     else{
       var old=localStorage.getItem('shopping-app-v1');
       if(old){
@@ -181,7 +182,7 @@ function loadLocal(){
   }catch(e){}
   if(!Object.keys(S.lists).length)S.lists.main={name:'הקניות שלי',created:1,items:{}};
 }
-function persistLocal(){if(FB)return;try{localStorage.setItem(KEY,JSON.stringify({catalog:S.catalog,lists:S.lists}));}catch(e){}}
+function persistLocal(){if(FB)return;try{localStorage.setItem(KEY,JSON.stringify({catalog:S.catalog,lists:S.lists,purch:S.purch}));}catch(e){}}
 function setCur(id){S.cur=id;try{localStorage.setItem(CURKEY,id);}catch(e){}}
 function getCfg(){
   if(FIREBASE_CONFIG)return FIREBASE_CONFIG;
@@ -200,7 +201,7 @@ function L(){return S.lists[S.cur]||null;}
 function itemsArr(lid){
   var l=S.lists[lid||S.cur];if(!l||!l.items)return [];
   return Object.keys(l.items).filter(function(id){return l.items[id]&&l.items[id].name;}).map(function(id){
-    var o=l.items[id];return {id:id,name:o.name,cat:o.cat||'כללי',qty:o.qty||1,done:!!o.done,t:o.t||0};
+    var o=l.items[id];return {id:id,name:o.name,cat:o.cat||'כללי',qty:o.qty||1,done:!!o.done,t:o.t||0,pid:o.pid||''};
   }).sort(function(a,b){return a.t-b.t;});
 }
 function findItem(name){var a=itemsArr();for(var i=0;i<a.length;i++){if(a[i].name===name)return a[i];}return null;}
@@ -280,6 +281,10 @@ async function connectFb(cfg){
       if(snap.empty&&!snap.metadata.fromCache){F.setDoc(F.doc(db,'lists','main'),{name:'הקניות שלי',created:1,items:{}}).catch(werr);}
       ensureCur();renderBar();render();
     },function(){clearTimeout(timer);fail();});
+    F.onSnapshot(F.collection(db,'purchases'),function(snap){
+      var a=[];snap.forEach(function(d){var v=d.data();if(v&&v.name)a.push({id:d.id,name:v.name,cat:v.cat||'',t:v.t||0});});
+      S.purch=a;render();
+    },function(){});
     F.onSnapshot(F.doc(db,'space','notify'),function(d){
       var v=d.exists()?d.data():null;
       NS.cfg=(v&&v.token&&v.chat)?{token:v.token,chat:v.chat}:null;render();
@@ -315,11 +320,14 @@ function render(){
   $('fill').style.width=tot?(dn/tot*100)+'%':'0';
   $('t-list').classList.toggle('on',S.tab==='list');
   $('t-cat').classList.toggle('on',S.tab==='cat');
-  $('main').innerHTML=S.tab==='list'?listView():catView();
+  $('t-stats').classList.toggle('on',S.tab==='stats');
+  $('main').innerHTML=S.tab==='list'?listView():S.tab==='cat'?catView():statsView();
   fit();
 }
 function renderBar(){
-  $('hbar').innerHTML=S.tab==='list'
+  $('hbar').innerHTML=S.tab==='stats'
+    ?'<div class="search"><input id="stin" placeholder="חיפוש מוצר בהיסטוריה…" autocomplete="off" value="'+esc(S.sq)+'"></div>'
+    :S.tab==='list'
     ?'<form class="quick" data-f="quick"><input id="qin" placeholder="הוסיפו פריט לרשימה…" autocomplete="off" enterkeyhint="done"><button class="pri" type="submit">הוסף</button></form>'
     :'<form class="search" data-f="csearch"><input id="sin" placeholder="חיפוש במאגר, או הקלדת פריט חדש…" autocomplete="off" enterkeyhint="done" value="'+esc(S.q)+'"><button class="pri" type="submit">הוסף</button></form>';
   fit();
@@ -330,7 +338,7 @@ function banner(){
   return '';
 }
 function listView(){
-  var h=banner()+'<div id="qbox">'+qBox()+'</div>';
+  var h=banner()+'<div id="qbox">'+qBox()+'</div>'+sugBlock();
   if(S.sync==='connecting'&&!L())return h+'<div class="empty"><div class="big">⏳</div><p>מתחבר לרשימות המשותפות…</p></div>';
   var arr=itemsArr();
   if(!arr.length){
@@ -487,6 +495,58 @@ function copyText(){
   try{navigator.clipboard.writeText(t).then(function(){toast('הועתק ✓');},fb);}catch(e){fb();}
 }
 
+/* ---------- היסטוריית קניות וסטטיסטיקה ---------- */
+function logPurchase(pid,rec){
+  if(FB){FB.F.setDoc(FB.F.doc(FB.db,'purchases',pid),rec).catch(werr);}
+  else{S.purch.push({id:pid,name:rec.name,cat:rec.cat,t:rec.t});persistLocal();}
+}
+function unlogPurchase(pid){
+  if(FB){FB.F.deleteDoc(FB.F.doc(FB.db,'purchases',pid)).catch(werr);}
+  else{S.purch=S.purch.filter(function(p){return p.id!==pid;});persistLocal();}
+}
+function dayNum(t){return Math.floor((t-new Date(t).getTimezoneOffset()*60000)/86400000);}
+function stats(){
+  var m={};
+  S.purch.forEach(function(p){
+    if(!p||!p.name)return;
+    var o=m[p.name]||(m[p.name]={name:p.name,cat:p.cat,days:{},last:0});
+    o.days[dayNum(p.t)]=1;if(p.t>o.last)o.last=p.t;if(p.cat)o.cat=p.cat;
+  });
+  var today=dayNum(Date.now());
+  return Object.keys(m).map(function(k){
+    var o=m[k],ds=Object.keys(o.days).map(Number).sort(function(a,b){return a-b;});
+    var avg=ds.length>1?(ds[ds.length-1]-ds[0])/(ds.length-1):null;
+    var lastDay=ds[ds.length-1];
+    return {name:o.name,cat:o.cat,count:ds.length,avg:avg,last:o.last,ago:today-lastDay};
+  });
+}
+function fmtDays(n){return n<10?String(Math.round(n*10)/10).replace(/\.0$/,''):String(Math.round(n));}
+function agoText(d){return d<=0?'היום':d===1?'אתמול':'לפני '+d+' ימים';}
+function suggestions(){
+  return stats().filter(function(s){return s.count>=3&&s.avg&&!findItem(s.name)&&s.ago>=Math.max(1,Math.round(s.avg*0.8));})
+    .sort(function(a,b){return b.ago/b.avg-a.ago/a.avg;}).slice(0,6);
+}
+function sugBlock(){
+  if(S.lq)return '';
+  var a=suggestions();if(!a.length)return '';
+  var h='<div class="box" style="margin-top:0"><div class="hint" style="margin:0 0 8px">🔁 אולי הגיע הזמן לקנות?</div><div class="chips">';
+  a.forEach(function(s){h+='<button class="chip" data-a="sugrep" data-n="'+esc(s.name)+'" data-c="'+esc(s.cat||'')+'">'+esc(s.name)+' <small style="color:var(--mute)">· כל '+fmtDays(s.avg)+' ימים</small></button>';});
+  return h+'</div></div>';
+}
+function statsBody(){
+  var all=stats(),q=clean(S.sq);
+  if(!all.length)return '<div class="empty"><div class="big">📊</div><p>עדיין אין נתונים.<br>כל פריט שתסמנו כנאסף יתועד כאן, ואחרי כמה קניות נראה כל כמה זמן קונים כל מוצר.</p></div>';
+  var rows=all.filter(function(s){return !q||s.name.indexOf(q)>-1;}).sort(function(a,b){return b.count-a.count||b.last-a.last;});
+  if(!rows.length)return '<div class="empty"><p>לא נמצא מוצר כזה בהיסטוריה.</p></div>';
+  var tot=all.reduce(function(n,s){return n+s.count;},0);
+  var h='<p class="hint" style="margin-top:0">'+all.length+' מוצרים · '+tot+' קניות (ספירה לפי ימים)</p><div class="card">';
+  rows.forEach(function(s){
+    h+='<div class="row"><span class="nm" style="cursor:default">'+esc(s.name)+'</span><div style="text-align:end;font-size:13px;color:var(--mute);line-height:1.5"><b style="color:var(--ink);font-size:15px">'+(s.count===1?'פעם אחת':s.count===2?'פעמיים':s.count+' פעמים')+'</b><br>'+(s.avg?'כל '+fmtDays(s.avg)+' ימים · ':'')+agoText(s.ago)+'</div></div>';
+  });
+  return h+'</div>';
+}
+function statsView(){return '<div id="sbody">'+statsBody()+'</div>';}
+
 /* ---------- התראות (טלגרם) ---------- */
 function tgUrl(cfg,method,q){return 'https://api.telegram.org/bot'+cfg.token+'/'+method+(q?'?'+q:'');}
 function sendN(text){
@@ -567,8 +627,13 @@ function addFromSearch(){
 function act(a,el){
   var id=el.dataset.i;
   switch(a){
-    case 'tab':S.tab=el.dataset.t;S.q='';S.lq='';renderBar();render();window.scrollTo(0,0);break;
-    case 'toggle':var it=itemsArr().filter(function(x){return x.id===id;})[0];if(it)opPatch(id,{done:!it.done});break;
+    case 'tab':S.tab=el.dataset.t;S.q='';S.lq='';S.sq='';renderBar();render();window.scrollTo(0,0);break;
+    case 'toggle':
+      var it=itemsArr().filter(function(x){return x.id===id;})[0];if(!it)break;
+      if(!it.done){var pid=uid()+uid();logPurchase(pid,{name:it.name,cat:it.cat,t:Date.now()});opPatch(id,{done:true,pid:pid});}
+      else{if(it.pid)unlogPurchase(it.pid);opPatch(id,{done:false,pid:''});}
+      break;
+    case 'sugrep':addToList(el.dataset.n,findCat(el.dataset.n)||el.dataset.c||'כללי');toast('נוסף לרשימה');break;
     case 'inc':case 'dec':
       var it2=itemsArr().filter(function(x){return x.id===id;})[0];
       if(it2)opPatch(id,{qty:a==='inc'?Math.min(99,it2.qty+1):Math.max(1,it2.qty-1)});break;
@@ -646,6 +711,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){
   if(e.target.id==='sin'){S.q=e.target.value;$('cbody').innerHTML=catBody();}
+  if(e.target.id==='stin'){S.sq=e.target.value;$('sbody').innerHTML=statsBody();}
   if(e.target.id==='qin'){S.lq=e.target.value;var qb=$('qbox');if(qb)qb.innerHTML=qBox();}
 });
 document.addEventListener('submit',function(e){
