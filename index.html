@@ -21,6 +21,11 @@ header{position:fixed;top:0;left:0;right:0;z-index:5;background:var(--bg);paddin
 .lnbtn{display:flex;align-items:center;gap:6px;font-size:21px;font-weight:700;min-width:0;max-width:66%}
 .lnbtn span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lnbtn i{font-style:normal;font-size:13px;color:var(--mute)}
+#ltabs{display:flex;gap:8px;overflow-x:auto;max-width:640px;margin:10px auto 0;padding-bottom:2px;scrollbar-width:none}
+#ltabs::-webkit-scrollbar{display:none}
+.lt{flex:none;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-size:15px;white-space:nowrap}
+.lt.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:700}
+.lt.add{color:var(--pri);font-weight:700}
 #prog{font-size:14px;color:var(--mute);font-weight:500;white-space:nowrap}
 .bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;max-width:640px;margin:10px auto 0}
 .bar i{display:block;height:100%;width:0;background:var(--pri);border-radius:6px;transition:width .25s}
@@ -105,6 +110,7 @@ nav button.on{color:var(--pri);font-weight:700}
 <body>
 <header>
   <div class="top"><button class="lnbtn" data-a="lists" id="lname"></button><div id="prog"></div></div>
+  <div id="ltabs"></div>
   <div class="bar"><i id="fill"></i></div>
   <div id="hbar"></div>
 </header>
@@ -289,11 +295,17 @@ function render(){
   var l=L();
   var dot=S.sync==='online'?'🟢':(S.sync==='connecting'?'⏳':'');
   $('lname').innerHTML=(dot?'<i>'+dot+'</i>':'')+'<span class="n">'+esc(l?l.name:'הקניות שלי')+'</span><i>▾</i>';
+  var lt='';
+  listIds().forEach(function(id){lt+='<button class="lt'+(id===S.cur?' on':'')+'" data-a="pick" data-l="'+esc(id)+'">'+esc(S.lists[id].name)+'</button>';});
+  lt+='<button class="lt add" data-a="lists" aria-label="ניהול רשימות">＋ רשימה</button>';
+  $('ltabs').innerHTML=lt;
+  if(S.shownCur!==S.cur){S.shownCur=S.cur;var on=document.querySelector('#ltabs .on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});}
   $('prog').textContent=tot?(dn+' מתוך '+tot):'';
   $('fill').style.width=tot?(dn/tot*100)+'%':'0';
   $('t-list').classList.toggle('on',S.tab==='list');
   $('t-cat').classList.toggle('on',S.tab==='cat');
   $('main').innerHTML=S.tab==='list'?listView():catView();
+  fit();
 }
 function renderBar(){
   $('hbar').innerHTML=S.tab==='list'
