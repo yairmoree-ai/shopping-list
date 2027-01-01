@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>הקניות שלי</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f8a5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הקניות">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -62,6 +70,13 @@ input:focus,textarea:focus,select:focus{border-color:var(--pri)}
 .qty{display:flex;align-items:center;gap:2px;background:var(--bg);border-radius:10px}
 .qty button{width:32px;height:32px;font-size:20px;color:var(--pri);font-weight:700}
 .qty b{min-width:20px;text-align:center;font-weight:500}
+.note{display:block;font-size:13px;color:var(--mute);font-weight:400;margin-top:1px}
+.nt{width:32px;height:32px;font-size:15px;opacity:.35;flex:none}
+.nt.has{opacity:1}
+.ord{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.ord span{flex:1;font-size:17px}
+.ord button{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
+.ord button:disabled{opacity:.3}
 .x{width:32px;height:32px;color:var(--mute);font-size:22px;line-height:1}
 .empty{text-align:center;padding:48px 16px;color:var(--mute)}
 .empty .big{font-size:56px}
@@ -201,7 +216,7 @@ function L(){return S.lists[S.cur]||null;}
 function itemsArr(lid){
   var l=S.lists[lid||S.cur];if(!l||!l.items)return [];
   return Object.keys(l.items).filter(function(id){return l.items[id]&&l.items[id].name;}).map(function(id){
-    var o=l.items[id];return {id:id,name:o.name,cat:o.cat||'כללי',qty:o.qty||1,done:!!o.done,t:o.t||0,pid:o.pid||''};
+    var o=l.items[id];return {id:id,name:o.name,cat:o.cat||'כללי',qty:o.qty||1,done:!!o.done,t:o.t||0,pid:o.pid||'',note:o.note||''};
   }).sort(function(a,b){return a.t-b.t;});
 }
 function findItem(name){var a=itemsArr();for(var i=0;i<a.length;i++){if(a[i].name===name)return a[i];}return null;}
@@ -356,7 +371,8 @@ function listView(){
     items.forEach(function(x){
       h+='<div class="row'+(x.done?' done':'')+'">'+
         '<button class="chk" data-a="toggle" data-i="'+esc(x.id)+'" aria-label="סמן נאסף">✓</button>'+
-        '<span class="nm" data-a="toggle" data-i="'+esc(x.id)+'">'+esc(x.name)+'</span>'+
+        '<span class="nm" data-a="toggle" data-i="'+esc(x.id)+'">'+esc(x.name)+(x.note?'<small class="note">'+esc(x.note)+'</small>':'')+'</span>'+
+        '<button class="nt'+(x.note?' has':'')+'" data-a="note" data-i="'+esc(x.id)+'" aria-label="הערה">📝</button>'+
         '<div class="qty"><button data-a="dec" data-i="'+esc(x.id)+'" aria-label="הפחת">−</button><b>'+x.qty+'</b><button data-a="inc" data-i="'+esc(x.id)+'" aria-label="הוסף">+</button></div>'+
         '<button class="x" data-a="rm" data-i="'+esc(x.id)+'" aria-label="הסר">×</button></div>';
     });
@@ -367,11 +383,19 @@ function listView(){
 function catView(){
   var h='<div class="editbar"><span class="hint" style="margin:0">'+(S.edit?'לחצו על פריט כדי למחוק אותו מהמאגר':'לחצו על פריט כדי להוסיף/להסיר מהרשימה')+'</span><button class="sec'+(S.edit?' on':'')+'" data-a="edit">'+(S.edit?'סיום':'✎ ניהול')+'</button></div>';
   if(S.edit){
+    h+='<div class="actions" style="margin:0 0 10px"><button class="btn" data-a="catorder">↕ סדר קטגוריות</button></div>';
     h+='<form class="box mini" data-f="newcat" style="margin-top:0"><input id="ncin" placeholder="קטגוריה חדשה…"><button class="pri" type="submit">הוסף</button></form>';
   }
   h+='<div id="cbody">'+catBody()+'</div>';
   if(S.edit){h+='<div class="actions" style="margin-top:20px"><button class="btn danger" data-a="resetcat">שחזר מאגר ברירת מחדל</button></div>';}
   return h;
+}
+function orderSheet(){
+  var ks=Object.keys(S.catalog),h='<h3>סדר הקטגוריות</h3><p class="hint" style="margin-top:0">סדרו לפי המסלול בסופר. הרשימה תוצג בסדר הזה אצל כולם.</p><div style="max-height:55vh;overflow:auto">';
+  ks.forEach(function(k,i){
+    h+='<div class="ord"><span>'+esc(k)+'</span><button data-a="catmove" data-c="'+esc(k)+'" data-d="-1"'+(i===0?' disabled':'')+' aria-label="למעלה">▲</button><button data-a="catmove" data-c="'+esc(k)+'" data-d="1"'+(i===ks.length-1?' disabled':'')+' aria-label="למטה">▼</button></div>';
+  });
+  return h+'</div><div class="btns"><button class="pri" data-a="mclose">סיום</button></div>';
 }
 function catBody(){
   var q=clean(S.q),h='';
@@ -572,6 +596,12 @@ function notifyAdd(name){
   pendN.items.push(name);
   clearTimeout(nTimer);nTimer=setTimeout(flushN,8000);
 }
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  var m={noteIn:'notesave',askn:'namesave'},id=e.target&&e.target.id;
+  if(m[id]){var b=document.querySelector('[data-a="'+m[id]+'"]');if(b){e.preventDefault();b.click();}}
+});
 document.addEventListener('visibilitychange',function(){if(document.hidden)flushN();});
 var ASKKEY='shopping-nameasked';
 function askName(){
@@ -648,6 +678,20 @@ function act(a,el){
       if(!it.done){var pid=uid()+uid();logPurchase(pid,{name:it.name,cat:it.cat,t:Date.now(),lid:S.cur});opPatch(id,{done:true,pid:pid});}
       else{if(it.pid)unlogPurchase(it.pid);opPatch(id,{done:false,pid:''});}
       break;
+    case 'note':
+      var ni=itemsArr().filter(function(x){return x.id===id;})[0];if(!ni)break;
+      S.noteId=id;
+      sheet('<h3>הערה ל'+esc(ni.name)+'</h3><input id="noteIn" maxlength="80" placeholder="למשל: 3%, בלי גלוטן, של תנובה" autocomplete="off" enterkeyhint="done" value="'+esc(ni.note)+'"><div class="btns"><button class="sec" data-a="mclose">ביטול</button><button class="pri" data-a="notesave">שמור</button></div>');
+      setTimeout(function(){var e=$('noteIn');if(e)e.focus();},50);break;
+    case 'notesave':
+      var nv2=clean($('noteIn').value);opPatch(S.noteId,{note:nv2});closeM();break;
+    case 'catorder':sheet(orderSheet());break;
+    case 'catmove':
+      var ks=Object.keys(S.catalog),ix=ks.indexOf(el.dataset.c),jx=ix+Number(el.dataset.d);
+      if(ix<0||jx<0||jx>=ks.length)break;
+      var tmp=ks[ix];ks[ix]=ks[jx];ks[jx]=tmp;
+      var nc={};ks.forEach(function(k){nc[k]=S.catalog[k];});S.catalog=nc;saveCatalog();
+      sheet(orderSheet());render();break;
     case 'sscope':S.sscope=el.dataset.v;render();break;
     case 'sugrep':addToList(el.dataset.n,findCat(el.dataset.n)||el.dataset.c||'כללי');toast('נוסף לרשימה');break;
     case 'inc':case 'dec':
@@ -656,9 +700,9 @@ function act(a,el){
     case 'rm':
       var rm=itemsArr().filter(function(x){return x.id===id;})[0];if(!rm)break;
       opRm(id);
-      toast('הוסר: '+rm.name,function(){opSet(id,{name:rm.name,cat:rm.cat,qty:rm.qty,done:rm.done,t:rm.t});});break;
+      toast('הוסר: '+rm.name,function(){opSet(id,{name:rm.name,cat:rm.cat,qty:rm.qty,done:rm.done,t:rm.t,note:rm.note});});break;
     case 'uncheck':
-      var o1={};itemsArr().forEach(function(x){o1[x.id]={name:x.name,cat:x.cat,qty:x.qty,done:false,t:x.t};});opReplace(o1);break;
+      var o1={};itemsArr().forEach(function(x){o1[x.id]={name:x.name,cat:x.cat,qty:x.qty,done:false,t:x.t,note:x.note};});opReplace(o1);break;
     case 'clear':ask('לנקות את כל הרשימה?','נקה הכל',function(){opReplace({});});break;
     case 'chip':
       var c=el.dataset.c,n=el.dataset.n;
