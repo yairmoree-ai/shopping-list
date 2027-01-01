@@ -99,6 +99,7 @@ nav button.on{color:var(--pri);font-weight:700}
 .lrow:last-child{border-bottom:0}
 .lrow .ln{flex:1;min-width:0;text-align:start;font-size:17px;overflow-wrap:anywhere}
 .lrow.cur .ln{color:var(--pri);font-weight:700}
+.sheet label{display:block;margin-top:10px}
 .lrow small{color:var(--mute)}
 .lrow input{padding:8px 10px}
 .lrow .ib{width:34px;height:34px;font-size:17px;color:var(--mute)}
@@ -109,7 +110,7 @@ nav button.on{color:var(--pri);font-weight:700}
 </head>
 <body>
 <header>
-  <div class="top"><button class="lnbtn" data-a="lists" id="lname"></button><div id="prog"></div></div>
+  <div class="top"><button class="lnbtn" data-a="lists" id="lname"></button><div style="display:flex;align-items:center;gap:12px"><div id="prog"></div><button id="bell" data-a="notif" aria-label="התראות" style="font-size:20px"></button></div></div>
   <div id="ltabs"></div>
   <div class="bar"><i id="fill"></i></div>
   <div id="hbar"></div>
@@ -152,6 +153,8 @@ var DEFAULT={
 };
 var S={catalog:clone(DEFAULT),lists:{},cur:null,pend:null,tab:'list',edit:false,q:'',lq:'',addCat:'כללי',mode:'share',sync:'local',renaming:null};
 var FB=null;
+var NKEY='shopping-notif',NS={topic:'',name:''},pendN=null,nTimer=null;
+try{var _n=JSON.parse(localStorage.getItem(NKEY));if(_n){NS.topic=_n.topic||'';NS.name=_n.name||'';}}catch(e){}
 
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -246,6 +249,7 @@ function deleteList(id){
 function addToList(name,cat){
   if(findItem(name))return false;
   opSet(uid(),{name:name,cat:cat,qty:1,done:false,t:Date.now()});
+  notifyAdd(name);
   return true;
 }
 
@@ -300,6 +304,7 @@ function render(){
   lt+='<button class="lt add" data-a="lists" aria-label="ניהול רשימות">＋ רשימה</button>';
   $('ltabs').innerHTML=lt;
   if(S.shownCur!==S.cur){S.shownCur=S.cur;var on=document.querySelector('#ltabs .on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});}
+  $('bell').textContent=NS.topic?'🔔':'🔕';
   $('prog').textContent=tot?(dn+' מתוך '+tot):'';
   $('fill').style.width=tot?(dn/tot*100)+'%':'0';
   $('t-list').classList.toggle('on',S.tab==='list');
@@ -476,6 +481,36 @@ function copyText(){
   try{navigator.clipboard.writeText(t).then(function(){toast('הועתק ✓');},fb);}catch(e){fb();}
 }
 
+/* ---------- התראות (ntfy) ---------- */
+function sendN(topic,title,msg){
+  try{return fetch('https://ntfy.sh/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:topic,title:title,message:msg,tags:['shopping_cart']}),keepalive:true});}catch(e){return null;}
+}
+function flushN(){
+  clearTimeout(nTimer);
+  var p=pendN;pendN=null;
+  if(!p||!NS.topic)return;
+  sendN(NS.topic,'🛒 '+p.list,(NS.name||'מישהו')+' הוסיף/ה: '+p.items.join(', '));
+}
+function notifyAdd(name){
+  if(!NS.topic)return;
+  var ln=L()?L().name:'';
+  if(pendN&&pendN.list!==ln)flushN();
+  if(!pendN)pendN={list:ln,items:[]};
+  pendN.items.push(name);
+  clearTimeout(nTimer);nTimer=setTimeout(flushN,8000);
+}
+document.addEventListener('visibilitychange',function(){if(document.hidden)flushN();});
+function notifSheet(){
+  return '<h3>🔔 התראות</h3><p class="hint" style="margin-top:0">הודעה לטלפון כשמישהו מוסיף פריט לרשימה, גם כשהאפליקציה סגורה.</p>'+
+    '<ol class="hint" style="padding-inline-start:22px;margin-top:0"><li>מתקינים את האפליקציה <b>ntfy</b> (חינמית, ב-App Store וב-Google Play).</li><li>באפליקציה לוחצים ״+״, מזינים את שם הערוץ שלמטה ולוחצים Subscribe.</li><li>מזינים את אותו שם ערוץ כאן ושומרים.</li></ol>'+
+    '<label class="hint">השם שלי (יופיע בהודעה)</label><input id="nname" value="'+esc(NS.name)+'" placeholder="למשל: יאיר">'+
+    '<label class="hint">שם הערוץ (זהה אצל כולם)</label><div class="mini" style="margin-top:0"><input id="ntopic" dir="ltr" value="'+esc(NS.topic)+'" placeholder="shopping-…"><button class="sec" data-a="ngen">צור</button></div>'+
+    '<div class="btns"><button class="sec" data-a="ntest">שלח בדיקה</button><button class="pri" data-a="nsave">שמור</button></div>'+
+    '<p class="hint">מי שמכיר את שם הערוץ יכול לקבל ולשלוח הודעות, אז כדאי לשתף אותו רק עם המשפחה. גם מי שהוסיף פריט מקבל את ההודעה על עצמו. ההודעות עוברות דרך שרת ntfy.sh הציבורי.</p>'+
+    '<div class="btns"><button class="sec" data-a="mclose">סגור</button></div>';
+}
+function cleanTopic(t){return String(t||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);}
+
 /* ---------- פעולות ---------- */
 function quickAdd(name){
   var v=clean(name);if(!v)return;
@@ -533,6 +568,18 @@ function act(a,el){
       var did=el.dataset.l;
       if(listIds().length<2){toast('חייבת להישאר לפחות רשימה אחת');break;}
       ask('למחוק את הרשימה ״'+S.lists[did].name+'״?'+(FB?' היא תימחק אצל כולם.':''),'מחק',function(){deleteList(did);ensureCur();render();});break;
+    case 'notif':sheet(notifSheet());break;
+    case 'ngen':$('ntopic').value='shopping-'+uid()+uid();break;
+    case 'nsave':
+      NS.name=clean($('nname').value);NS.topic=cleanTopic($('ntopic').value);
+      try{localStorage.setItem(NKEY,JSON.stringify(NS));}catch(e){}
+      closeM();render();toast(NS.topic?'ההתראות הופעלו':'ההתראות כבויות');break;
+    case 'ntest':
+      var tp=cleanTopic($('ntopic').value);
+      if(tp.length<6){toast('הזינו שם ערוץ (לפחות 6 תווים)');break;}
+      var rq=sendN(tp,'🛒 בדיקה',(clean($('nname').value)||'מישהו')+' שלח/ה הודעת בדיקה');
+      if(rq&&rq.then)rq.then(function(r){toast(r.ok?'נשלחה בדיקה':'השליחה נכשלה');},function(){toast('השליחה נכשלה');});
+      break;
     case 'cfg':sheet(cfgSheet());break;
     case 'cfgsave':
       var cfg=parseCfg($('cfgtx').value);
@@ -549,7 +596,7 @@ function act(a,el){
       if(!items.length){toast('לא נמצאו פריטים בטקסט');break;}
       var obj={},base=Date.now();
       items.forEach(function(x,i){if(!findCat(x.name))addToCatalog(x.cat,x.name);obj[uid()+i]={name:x.name,cat:x.cat,qty:x.qty,done:x.done,t:base+i};});
-      saveCatalog();opReplace(obj);closeM();S.tab='list';renderBar();render();toast('הרשימה עודכנה ('+items.length+' פריטים)');break;
+      saveCatalog();opReplace(obj);notifyAdd(items.length+' פריטים (ייבוא)');closeM();S.tab='list';renderBar();render();toast('הרשימה עודכנה ('+items.length+' פריטים)');break;
   }
 }
 
