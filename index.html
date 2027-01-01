@@ -535,9 +535,10 @@ function sugBlock(){
   return h+'</div></div>';
 }
 function statsBody(){
-  var sl=S.sscope==='list'&&S.cur,all=stats(sl?S.cur:null),q=clean(S.sq);
-  var ln=L()?L().name:'';
-  var tg='<div class="chips" style="margin-bottom:10px"><button class="chip'+(sl?'':' on')+'" data-a="sscope" data-v="all">כל הרשימות</button><button class="chip'+(sl?' on':'')+'" data-a="sscope" data-v="list">'+esc(ln||'הרשימה הזאת')+'</button></div>';
+  var ids=listIds(),sl=(S.sscope!=='all'&&S.lists[S.sscope])?S.sscope:null,all=stats(sl),q=clean(S.sq);
+  var tg='<div class="chips" style="margin-bottom:10px"><button class="chip'+(sl?'':' on')+'" data-a="sscope" data-v="all">כל הרשימות</button>';
+  ids.forEach(function(i){tg+='<button class="chip'+(sl===i?' on':'')+'" data-a="sscope" data-v="'+i+'">'+esc(S.lists[i].name||'רשימה')+'</button>';});
+  tg+='</div>';
   if(!all.length)return tg+'<div class="empty"><div class="big">📊</div><p>עדיין אין נתונים'+(sl?' ברשימה הזאת':'')+'.<br>כל פריט שתסמנו כנאסף יתועד כאן, ואחרי כמה קניות נראה כל כמה זמן קונים כל מוצר.</p></div>';
   var rows=all.filter(function(s){return !q||s.name.indexOf(q)>-1;}).sort(function(a,b){return b.count-a.count||b.last-a.last;});
   if(!rows.length)return tg+'<div class="empty"><p>לא נמצא מוצר כזה בהיסטוריה.</p></div>';
