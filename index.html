@@ -561,8 +561,8 @@ function sugBlock(){
 }
 function statsBody(){
   var ids=listIds(),sl=(S.sscope!=='all'&&S.lists[S.sscope])?S.sscope:null,all=stats(sl),q=clean(S.sq);
-  var tg='<div class="chips" style="margin-bottom:10px"><button class="chip'+(sl?'':' on')+'" data-a="sscope" data-v="all">כל הרשימות</button>';
-  ids.forEach(function(i){tg+='<button class="chip'+(sl===i?' on':'')+'" data-a="sscope" data-v="'+i+'">'+esc(S.lists[i].name||'רשימה')+'</button>';});
+  var tg='<div class="chips" style="margin-bottom:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none"><button class="chip'+(sl?'':' on')+'" data-a="sscope" data-v="all" style="flex:none;white-space:nowrap">הכל</button>';
+  ids.forEach(function(i){tg+='<button class="chip'+(sl===i?' on':'')+'" data-a="sscope" data-v="'+i+'" style="flex:none;white-space:nowrap">'+esc(S.lists[i].name||'רשימה')+'</button>';});
   tg+='</div>';
   if(!all.length)return tg+'<div class="empty"><div class="big">📊</div><p>עדיין אין נתונים'+(sl?' ברשימה הזאת':'')+'.<br>כל פריט שתסמנו כנאסף יתועד כאן, ואחרי כמה קניות נראה כל כמה זמן קונים כל מוצר.</p></div>';
   var rows=all.filter(function(s){return !q||s.name.indexOf(q)>-1;}).sort(function(a,b){return b.count-a.count||b.last-a.last;});
